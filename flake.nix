@@ -35,6 +35,10 @@
     {
       inherit devShells formatter;
 
+      packages = eachSystem (system: {
+        marimohub = pkgsFor.${system}.callPackage ./nix/packages/marimohub.nix { };
+      });
+
       checks = eachSystem (system: {
         devshell-default = devShells.${system}.default;
         formatting = formatter.${system}.check self;
