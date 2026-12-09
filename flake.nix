@@ -37,6 +37,9 @@
 
       packages = eachSystem (system: {
         marimohub = pkgsFor.${system}.callPackage ./nix/packages/marimohub.nix { };
+        mohub = pkgsFor.${system}.callPackage ./nix/packages/mohub.nix {
+          inherit (self.packages.${system}) marimohub;
+        };
       });
 
       checks = eachSystem (system: {
