@@ -4,16 +4,7 @@
   mohub,
 }:
 let
-  sandboxTag = "sha-1f5d21097869d1e4e3e2c85cf455f9713fcacd21";
-
-  sandboxImage = pkgs.dockerTools.pullImage {
-    imageName = "ghcr.io/marimo-team/marimo-sandbox";
-    imageDigest = "sha256:23870f773bd483befa35e42fab1372444efe4c04c4df36f83b090325c3148c4b";
-    hash = "sha256-96R35QFclUffh4EuFvtgpnm1CtgCwCXFP2mgtztLaO0=";
-    finalImageTag = sandboxTag;
-    os = "linux";
-    arch = "amd64";
-  };
+  sandbox = import ./sandbox-image.nix { inherit pkgs; };
 
   kernelPod = pkgs.writeText "kernel-pod.json" (
     builtins.toJSON {
@@ -177,7 +168,7 @@ pkgs.testers.runNixOSTest {
         ];
         images = [
           pkgs.k3s.airgap-images
-          sandboxImage
+          sandbox.image
         ];
         extraFlags = [ "--resolv-conf=/etc/k3s-resolv.conf" ];
         manifests.marimohub.content = rbac;
@@ -210,7 +201,7 @@ pkgs.testers.runNixOSTest {
           MARIMOHUB_MCP = "on";
           MARIMOHUB_MCP_MANUAL_TOKENS = "on";
           MARIMOHUB_COMPUTE_BACKEND = "kubernetes";
-          MARIMOHUB_COMPUTE_IMAGE = "ghcr.io/marimo-team/marimo-sandbox:${sandboxTag}";
+          MARIMOHUB_COMPUTE_IMAGE = sandbox.ref;
           MARIMOHUB_COMPUTE_KUBERNETES_NAMESPACE = "marimo-kernels";
           MARIMOHUB_COMPUTE_KUBERNETES_IMAGE_PULL_POLICY = "Never";
           MARIMOHUB_COMPUTE_KUBERNETES_POD_TEMPLATE_FILE = "${kernelPod}";

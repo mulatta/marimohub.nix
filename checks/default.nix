@@ -23,6 +23,16 @@
         pkgs = pkgsFor.${system};
         module = self.nixosModules.default;
       };
+      nixos-docker = import ../modules/tests/container.nix {
+        pkgs = pkgsFor.${system};
+        module = self.nixosModules.default;
+        runtime = "docker";
+      };
+      nixos-podman = import ../modules/tests/container.nix {
+        pkgs = pkgsFor.${system};
+        module = self.nixosModules.default;
+        runtime = "podman";
+      };
       nixos-k3s = import ../modules/tests/k3s.nix {
         pkgs = pkgsFor.${system};
         module = self.nixosModules.default;
