@@ -6,31 +6,10 @@
 let
   sandbox = import ./sandbox-image.nix { inherit pkgs; };
 
-  runtimes = {
-    docker = {
-      cli = pkgs.docker-client;
-      unit = "docker.service";
-      group = "docker";
-      environment = { };
-      host = {
-        virtualisation.docker.enable = true;
-      };
-    };
-    podman = {
-      cli = pkgs.podman;
-      unit = "podman.socket";
-      group = "podman";
-      environment = {
-        CONTAINER_HOST = "unix:///run/podman/podman.sock";
-        HOME = "/var/lib/marimohub";
-      };
-      host = {
-        virtualisation.podman.enable = true;
-      };
-    };
+  units = {
+    docker = "docker.service";
+    podman = "podman.socket";
   };
-
-  rt = runtimes.${runtime};
 in
 pkgs.testers.runNixOSTest {
   name = "marimohub-${runtime}";
@@ -38,10 +17,9 @@ pkgs.testers.runNixOSTest {
   nodes.machine =
     { lib, ... }:
     {
-      imports = [
-        module
-        rt.host
-      ];
+      imports = [ module ];
+
+      virtualisation.${runtime}.enable = true;
 
       virtualisation = {
         memorySize = 4096;
@@ -67,16 +45,7 @@ pkgs.testers.runNixOSTest {
         secretFiles.MARIMOHUB_AUTH_SESSION_SECRET = "/etc/marimohub/session-secret";
       };
 
-      systemd.services.marimohub = {
-        path = [ rt.cli ];
-        inherit (rt) environment;
-        wants = [ rt.unit ];
-        after = [ rt.unit ];
-        wantedBy = lib.mkForce [ ];
-        serviceConfig = {
-          SupplementaryGroups = [ rt.group ];
-        };
-      };
+      systemd.services.marimohub.wantedBy = lib.mkForce [ ];
     };
 
   testScript = ''
@@ -104,8 +73,8 @@ pkgs.testers.runNixOSTest {
         assert not result.get("isError"), result
         return result
 
-    machine.wait_for_unit("${rt.unit}")
-    machine.succeed("${rt.cli}/bin/${runtime} load -i ${sandbox.image}")
+    machine.wait_for_unit("${units.${runtime}}")
+    machine.succeed("${runtime} load -i ${sandbox.image}")
 
     machine.systemctl("start marimohub.service")
     machine.wait_until_succeeds(f"curl -sf {hub}/api/health", timeout=60)

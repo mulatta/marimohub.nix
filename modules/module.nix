@@ -57,6 +57,28 @@ let
 
   leakedSecrets = lib.intersectLists secretVariables (lib.attrNames cfg.settings);
 
+  containerRuntimes = {
+    docker = {
+      enable = config.virtualisation.docker.enable;
+      inherit (config.virtualisation.docker) package;
+      unit = "docker.service";
+      environment = { };
+    };
+    podman = {
+      enable = config.virtualisation.podman.enable;
+      inherit (config.virtualisation.podman) package;
+      unit = "podman.socket";
+      environment.CONTAINER_HOST = "unix:///run/podman/podman.sock";
+    };
+  };
+
+  containerRuntime =
+    let
+      name = toString (cfg.settings.MARIMOHUB_COMPUTE_BACKEND or "");
+      runtime = containerRuntimes.${name} or null;
+    in
+    if runtime != null && runtime.enable then runtime // { group = name; } else null;
+
   loadSecrets = pkgs.writeShellScript "marimohub-start" ''
     set -eu
     ${lib.concatMapStrings (name: ''
@@ -94,6 +116,12 @@ in
         `MARIMOHUB_AUTH_BACKEND` is required. Secrets go in
         {option}`services.marimohub.secretFiles` or
         {option}`services.marimohub.environmentFiles`, never here.
+
+        When `MARIMOHUB_COMPUTE_BACKEND` is `docker` or `podman` and
+        {option}`virtualisation.docker.enable` or
+        {option}`virtualisation.podman.enable` is set, the service gets the
+        runtime's CLI and its socket group. Access to that socket is root on
+        the host.
       '';
     };
 
@@ -152,6 +180,7 @@ in
       MARIMOHUB_STORAGE_BACKEND = mkDefault "fs";
       MARIMOHUB_STORAGE_FS_ROOT = mkDefault "/var/lib/marimohub/storage";
       MARIMOHUB_RUN_MAINTENANCE = mkDefault true;
+      HOME = mkDefault "/var/lib/marimohub";
     };
 
     networking.firewall.allowedTCPPorts = mkIf cfg.openFirewall [ cfg.settings.PORT ];
@@ -159,10 +188,18 @@ in
     systemd.services.marimohub = {
       description = "marimohub";
       wantedBy = [ "multi-user.target" ];
-      wants = [ "network-online.target" ];
-      after = [ "network-online.target" ];
+      wants = [
+        "network-online.target"
+      ]
+      ++ lib.optional (containerRuntime != null) containerRuntime.unit;
+      after = [
+        "network-online.target"
+      ]
+      ++ lib.optional (containerRuntime != null) containerRuntime.unit;
+      path = lib.optional (containerRuntime != null) containerRuntime.package;
       environment =
-        lib.mapAttrs (
+        lib.optionalAttrs (containerRuntime != null) containerRuntime.environment
+        // lib.mapAttrs (
           _: value: if lib.isBool value then lib.boolToString value else toString value
         ) cfg.settings
         // lib.optionalAttrs (cfg.kubeconfigFile != null) { KUBECONFIG = "%d/kubeconfig"; };
@@ -177,6 +214,7 @@ in
         TimeoutStopSec = 200;
 
         DynamicUser = true;
+        SupplementaryGroups = lib.optional (containerRuntime != null) containerRuntime.group;
         StateDirectory = "marimohub";
         StateDirectoryMode = "0700";
         WorkingDirectory = "/var/lib/marimohub";
