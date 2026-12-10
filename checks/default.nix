@@ -23,6 +23,11 @@
         pkgs = pkgsFor.${system};
         module = self.nixosModules.default;
       };
+      nixos-k3s = import ../modules/tests/k3s.nix {
+        pkgs = pkgsFor.${system};
+        module = self.nixosModules.default;
+        inherit (self.packages.${system}) mohub;
+      };
     }
   );
 }
