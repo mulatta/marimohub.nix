@@ -32,6 +32,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   # runtime so upstream's image can leave it out; the bundle already carries it.
   # client-node 1.4's loadFromCluster does not throw off-cluster, so the
   # fallback to KUBECONFIG never runs; loadFromDefault still ends in-cluster.
+  # ws inside the bundled client-node gets the throwing stub that replaces
+  # bufferutil and utf-8-validate as an empty module on a second require.
   postPatch = ''
     substituteInPlace packages/compute-kubernetes/src/client.ts \
       --replace-fail 'import(/* @vite-ignore */ moduleName)' "import('@kubernetes/client-node')" \
@@ -70,6 +72,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       --add-flags $out/lib/marimohub/server/index.mjs \
       --set-default MARIMOHUB_STATIC_ROOT $out/share/marimohub/public \
       --set-default NODE_ENV production \
+      --set-default WS_NO_BUFFER_UTIL 1 \
+      --set-default WS_NO_UTF_8_VALIDATE 1 \
       --set MARIMOHUB_VERSION ${finalAttrs.version}
     runHook postInstall
   '';
