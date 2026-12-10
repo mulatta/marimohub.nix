@@ -46,6 +46,8 @@
 
       inherit (ci) checks herculesCI;
 
+      nixosModules = import ./modules { inherit self; };
+
       packages = eachSystem (system: {
         marimohub = pkgsFor.${system}.callPackage ./packages/marimohub.nix { };
         mohub = pkgsFor.${system}.callPackage ./packages/mohub.nix {
