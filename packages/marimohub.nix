@@ -28,6 +28,16 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     hash = "sha256-6eECvb1eQOt0bzFsr4lNurn2o64id1zZ42n51zpWFNY=";
   };
 
+  # The kubernetes backend loads client-node through a specifier built at
+  # runtime so upstream's image can leave it out; the bundle already carries it.
+  # client-node 1.4's loadFromCluster does not throw off-cluster, so the
+  # fallback to KUBECONFIG never runs; loadFromDefault still ends in-cluster.
+  postPatch = ''
+    substituteInPlace packages/compute-kubernetes/src/client.ts \
+      --replace-fail 'import(/* @vite-ignore */ moduleName)' "import('@kubernetes/client-node')" \
+      --replace-fail 'kc.loadFromCluster();' 'kc.loadFromDefault();'
+  '';
+
   __structuredAttrs = true;
   strictDeps = true;
 
@@ -85,6 +95,33 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     curl -sf -o /dev/null http://127.0.0.1:$port/
     grep -F '"service.version":"${finalAttrs.version}"' server.log
     kill $server
+
+    printf 'apiVersion: v1\nkind: Config\nclusters: [{name: c, cluster: {server: "https://127.0.0.1:1"}}]\nusers: [{name: u, user: {token: t}}]\ncontexts: [{name: x, context: {cluster: c, user: u}}]\ncurrent-context: x\n' > kubeconfig
+    MARIMOHUB_STORAGE_BACKEND=fs \
+    MARIMOHUB_STORAGE_FS_ROOT=$(mktemp -d) \
+    MARIMOHUB_AUTH_BACKEND=dev \
+    MARIMOHUB_AUTH_SESSION_SECRET=0123456789abcdef0123456789abcdef \
+    MARIMOHUB_COMPUTE_BACKEND=kubernetes \
+    MARIMOHUB_SANDBOX_EXPOSURE=proxy \
+    MARIMOHUB_SANDBOX_PROXY_ACK_UNTRUSTED=true \
+    MARIMOHUB_BIND_HOST=127.0.0.1 \
+    KUBECONFIG=$PWD/kubeconfig \
+    PORT=$port \
+      $out/bin/marimohub > k8s.log 2>&1 &
+    server=$!
+    for _ in $(seq 60); do
+      curl -sf -o /dev/null http://127.0.0.1:$port/api/health && break
+      sleep 1
+    done
+    api() { curl -s -H 'content-type: application/json' "$@"; }
+    pid=$(api -d '{"name":"k8s","description":""}' http://127.0.0.1:$port/api/v1/projects | grep -o '"id":"proj-[0-9a-z]*"' | head -1 | cut -d'"' -f4)
+    nid=$(api -d '{"title":"k8s","description":"","code":"import marimo\napp = marimo.App()\n"}' http://127.0.0.1:$port/api/v1/projects/$pid/notebooks | grep -o '"id":"nb-[0-9a-z]*"' | head -1 | cut -d'"' -f4)
+    api -d '{}' http://127.0.0.1:$port/api/v1/projects/$pid/notebooks/$nid/sessions
+    kill $server
+    if grep -F "requires the '@kubernetes/client-node' package" k8s.log; then
+      exit 1
+    fi
+    grep -F '127.0.0.1:1' k8s.log || { grep -F request_error k8s.log; exit 1; }
     runHook postInstallCheck
   '';
 
