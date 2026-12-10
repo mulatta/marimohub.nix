@@ -71,10 +71,39 @@ The module sets these `settings` with `mkDefault`:
 | `MARIMOHUB_STORAGE_BACKEND` | `fs` |
 | `MARIMOHUB_STORAGE_FS_ROOT` | `/var/lib/marimohub/storage` |
 | `MARIMOHUB_RUN_MAINTENANCE` | `true` |
+| `HOME` | `/var/lib/marimohub` |
 
 Evaluation fails when `settings` contains a variable that upstream marks as a secret, such as `MARIMOHUB_AUTH_SESSION_SECRET`. A value in `settings` lands in the world-readable Nix store. Pass these variables with `secretFiles` or `environmentFiles`.
 
 The service runs with `DynamicUser`, keeps its state in `/var/lib/marimohub`, and waits up to 200 seconds for the hub to drain on stop, as upstream recommends.
+
+## Run kernels on docker or podman
+
+Upstream documents this layout for a single host. The hub runs on the host and starts each kernel as a container through the docker or podman CLI. The container publishes the kernel port on `127.0.0.1`, and the hub connects to it there.
+
+1. Enable the container runtime on the host:
+
+   ```nix
+   virtualisation.docker.enable = true;
+   ```
+
+   For podman, set `virtualisation.podman.enable = true` instead. The module uses the rootful podman socket.
+
+2. Select the backend with the same name:
+
+   ```nix
+   services.marimohub.settings = {
+     MARIMOHUB_COMPUTE_BACKEND = "docker";
+     MARIMOHUB_COMPUTE_IMAGE = "ghcr.io/marimo-team/marimo-sandbox:<tag>";
+     MARIMOHUB_SANDBOX_EXPOSURE = "proxy";
+     MARIMOHUB_SANDBOX_PROXY_ACK_UNTRUSTED = true;
+     MARIMOHUB_SANDBOX_AUTH = "on";
+   };
+   ```
+
+When the backend is `docker` or `podman` and that runtime is enabled, the module adds the runtime's CLI to the service `PATH`, adds the service to the socket group, and starts the hub after the daemon. For podman, it also sets `CONTAINER_HOST` to `unix:///run/podman/podman.sock`. To use a daemon on another host, leave the runtime disabled and set `path` and `DOCKER_HOST` or `CONTAINER_HOST` on `systemd.services.marimohub` yourself.
+
+Access to the docker socket or the rootful podman socket is root on the host. A compromised hub controls the host. The kernels run as containers of the same daemon, so the daemon's settings decide how far a kernel is isolated from the host.
 
 ## Run kernels on Kubernetes
 
@@ -154,6 +183,8 @@ The NixOS VM tests run on `x86_64-linux` and need the `kvm` and `nixos-test` sys
 | --- | --- |
 | `nixos-basic` | The service starts, `secretFiles`, `environmentFiles`, and `kubeconfigFile` reach the hub, and a project survives a restart. |
 | `nixos-assertions` | Evaluation fails without an auth backend and with a secret in `settings`. |
+| `nixos-docker` | The hub starts a kernel container on docker and runs code in it over MCP. |
+| `nixos-podman` | The hub starts a kernel container on rootful podman and runs code in it over MCP. |
 | `nixos-k3s` | The hub starts a kernel Pod on k3s, runs code in it over MCP, and `mohub` lists the session. |
 
-The `nixos-k3s` check downloads the 724 MB sandbox image the first time it builds.
+The `nixos-docker`, `nixos-podman`, and `nixos-k3s` checks share a 724 MB sandbox image, which Nix downloads the first time it builds one of them.
