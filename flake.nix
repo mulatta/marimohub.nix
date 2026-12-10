@@ -23,10 +23,10 @@
 
       pkgsFor = eachSystem (system: import nixpkgs { inherit system; });
 
-      formatter = eachSystem (system: pkgsFor.${system}.treefmt.withConfig ./nix/treefmt.nix);
+      formatter = eachSystem (system: pkgsFor.${system}.treefmt.withConfig ./treefmt.nix);
 
       devShells = eachSystem (system: {
-        default = import ./nix/devshell.nix {
+        default = import ./devshell.nix {
           inherit (pkgsFor.${system}) pkgs;
           formatter = formatter.${system};
         };
@@ -36,8 +36,8 @@
       inherit devShells formatter;
 
       packages = eachSystem (system: {
-        marimohub = pkgsFor.${system}.callPackage ./nix/packages/marimohub.nix { };
-        mohub = pkgsFor.${system}.callPackage ./nix/packages/mohub.nix {
+        marimohub = pkgsFor.${system}.callPackage ./packages/marimohub.nix { };
+        mohub = pkgsFor.${system}.callPackage ./packages/mohub.nix {
           inherit (self.packages.${system}) marimohub;
         };
       });
