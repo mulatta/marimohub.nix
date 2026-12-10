@@ -31,11 +31,20 @@
           formatter = formatter.${system};
         };
       });
+
+      ci = import ./checks {
+        inherit
+          self
+          lib
+          eachSystem
+          pkgsFor
+          ;
+      };
     in
     {
       inherit devShells formatter;
 
-      herculesCI = import ./effects.nix { pkgs = pkgsFor.x86_64-linux; };
+      inherit (ci) checks herculesCI;
 
       packages = eachSystem (system: {
         marimohub = pkgsFor.${system}.callPackage ./packages/marimohub.nix { };
@@ -43,14 +52,5 @@
           inherit (self.packages.${system}) marimohub;
         };
       });
-
-      checks = eachSystem (
-        system:
-        lib.mapAttrs' (name: package: lib.nameValuePair "package-${name}" package) self.packages.${system}
-        // {
-          devshell-default = devShells.${system}.default;
-          formatting = formatter.${system}.check self;
-        }
-      );
     };
 }
