@@ -42,9 +42,13 @@
         };
       });
 
-      checks = eachSystem (system: {
-        devshell-default = devShells.${system}.default;
-        formatting = formatter.${system}.check self;
-      });
+      checks = eachSystem (
+        system:
+        lib.mapAttrs' (name: package: lib.nameValuePair "package-${name}" package) self.packages.${system}
+        // {
+          devshell-default = devShells.${system}.default;
+          formatting = formatter.${system}.check self;
+        }
+      );
     };
 }
