@@ -12,20 +12,20 @@
 }:
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "marimohub";
-  version = "0.7.4";
+  version = "0.7.5";
 
   src = fetchFromGitHub {
     owner = "marimo-team";
     repo = "marimohub";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-5HjNFKzre9+5LTMz4mqBA4sQftCKvrTj35B7ntF5fmw=";
+    hash = "sha256-sY3YLGlD53n2u9H/DCI0nbbueQNP4Jza2ja1mItWBXo=";
   };
 
   pnpmDeps = fetchPnpmDeps {
     inherit (finalAttrs) pname version src;
     pnpm = pnpm_10;
     fetcherVersion = 5;
-    hash = "sha256-6eECvb1eQOt0bzFsr4lNurn2o64id1zZ42n51zpWFNY=";
+    hash = "sha256-btnA6Di0jPScSh1L5AC+7W9B4FTlWY2yjQcXyGbqYMQ=";
   };
 
   # The kubernetes backend loads client-node through a specifier built at
