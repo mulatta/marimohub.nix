@@ -30,14 +30,11 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
   # The kubernetes backend loads client-node through a specifier built at
   # runtime so upstream's image can leave it out; the bundle already carries it.
-  # client-node 1.4's loadFromCluster does not throw off-cluster, so the
-  # fallback to KUBECONFIG never runs; loadFromDefault still ends in-cluster.
   # ws inside the bundled client-node gets the throwing stub that replaces
   # bufferutil and utf-8-validate as an empty module on a second require.
   postPatch = ''
     substituteInPlace packages/compute-kubernetes/src/client.ts \
-      --replace-fail 'import(/* @vite-ignore */ moduleName)' "import('@kubernetes/client-node')" \
-      --replace-fail 'kc.loadFromCluster();' 'kc.loadFromDefault();'
+      --replace-fail 'import(/* @vite-ignore */ moduleName)' "import('@kubernetes/client-node')"
   '';
 
   __structuredAttrs = true;
