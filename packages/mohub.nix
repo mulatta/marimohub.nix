@@ -14,7 +14,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   sourceRoot = "${finalAttrs.src.name}/apps/cli";
 
-  cargoHash = "sha256-dN8XGUuaTptaZiMqhamwVOt0HfW2rq6t5iJ9iHALA1w=";
+  cargoHash = "sha256-7IgxuZanUjr1+O9EcI0Lw7M4YGkyVqp86A86syiVfIU=";
 
   __structuredAttrs = true;
   strictDeps = true;
